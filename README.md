@@ -47,23 +47,18 @@ A tool to remove **light gray watermarks** and **line numbers** from academic PD
 
 ### 方式一：直接运行 exe
 
-下载 `dist/app.exe`，双击运行，浏览器会自动打开。
+下载 `DeWatermark.exe`，双击运行，浏览器会自动打开。
 
 > 首次运行 Windows 可能弹出安全提示，点击「仍要运行」即可。
 
-### 方式二：源码运行（开发者）
+### 方式二：源码运行
 
 本项目使用 **Python 3.12** 开发，其他 Python 版本可自行尝试（未充分测试）。
 
 ```bash
-# 安装依赖
-pip install flask pymupdf Pillow numpy
-
 # 直接启动（index.html 在项目根目录，无需额外配置）
 python app.py
 ```
-
-浏览器访问 `http://127.0.0.1:5000`
 
 ### 操作步骤
 
