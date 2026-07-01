@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF 水印去除工具</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    background: #f0f2f5; min-height: 100vh;
+}
+
+/* ── 顶栏 ── */
+.header-bar {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    padding: 20px 28px 0; position: relative;
+}
+.header-bar h1 { font-size: 22px; color: #1a1a2e; text-align: center; }
+.header-right {
+    position: absolute; right: 28px; top: 20px;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+}
+.lang-btn {
+    border: 1px solid #ccc; border-radius: 6px; background: none;
+    padding: 4px 12px; font-size: 13px; cursor: pointer; color: #555; transition: .2s;
+}
+.lang-btn:hover { background: #e8e8e8; border-color: #888; }
+.tip-btn {
+    border: 1px solid #d0d0d0; border-radius: 6px;
+    background: #fff; padding: 4px 12px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    color: #555; transition: .2s;
+}
+.tip-btn:hover { background: #e8e8e8; border-color: #4361ee; color: #4361ee; }
+
+/* ── 主容器 ── */
+.container {
+    display: flex; gap: 20px; padding: 20px 28px;
+    align-items: flex-start; justify-content: center;
+    transition: justify-content 0.3s ease;
+}
+.container.has-right { justify-content: flex-start; }
+
+/* ── 左面板 ── */
+.left-panel {
+    background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    padding: 24px; width: 360px; flex-shrink: 0;
+}
+.btn-primary {
+    width: 100%; padding: 11px 0; border: none; border-radius: 8px;
+    font-size: 15px; cursor: pointer; transition: .2s; background: #4361ee; color: #fff;
+}
+.btn-primary:hover { background: #3a56d4; }
+.btn-primary:active { transform: scale(.97); }
+.btn-danger {
+    width: 100%; padding: 12px 0; border: none; border-radius: 8px;
+    font-size: 16px; font-weight: 700; cursor: pointer; transition: .2s;
+    background: #e8453c; color: #fff;
+}
+.btn-danger:hover { background: #d23b32; }
+.btn-danger:disabled { background: #ccc; cursor: not-allowed; }
+.btn-danger:active:not(:disabled) { transform: scale(.97); }
+.btn-cancel {
+    width: 100%; padding: 10px 0; margin: 4px 0 10px;
+    border: 1px solid #f5c6cb; border-radius: 8px;
+    background: #fff5f5; color: #e8453c; font-size: 14px; cursor: pointer; transition: .2s;
+}
+.btn-cancel:hover { background: #ffe0e0; border-color: #e8453c; }
+.btn-cancel:disabled { background: #fafafa; color: #ccc; border-color: #eee; cursor: not-allowed; }
+.file-count { font-size: 13px; color: #666; min-height: 22px; margin-top: 8px; }
+.file-list { font-size: 12px; color: #888; max-height: 80px; overflow-y: auto; margin: 4px 0 12px; }
+.file-list li { margin-left: 16px; }
+.option-row { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 14px; }
+.option-row input { width: 16px; height: 16px; cursor: pointer; }
+.option-row label { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.option-row .hint { font-size: 12px; color: #888; }
+
+/* ── 棒棒糖进度 ── */
+.progress-wrap { display: none; margin: 10px 0; }
+.progress-wrap.active { display: block; }
+.lollipop { display: flex; align-items: center; gap: 12px; }
+.lollipop-track { flex: 1; height: 8px; background: #e9ecef; border-radius: 4px; overflow: hidden; }
+.lollipop-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#4361ee,#845ef7); border-radius: 4px; transition: width .35s ease; }
+.lollipop-circle { width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: background .35s ease; }
+.lollipop-circle .lollipop-inner { width: 36px; height: 36px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #4361ee; }
+.progress-file { font-size: 12px; color: #888; margin-top: 4px; }
+.status-msg { font-size: 14px; margin: 8px 0; min-height: 22px; }
+
+/* ── 右面板 ── */
+.right-panel {
+    flex: 1; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    padding: 20px; display: none; flex-direction: column;
+    height: calc(100vh - 100px); position: sticky; top: 20px;
+}
+.right-panel.active { display: flex; }
+.preview-controls {
+    display: flex; align-items: center; gap: 12px;
+    padding-bottom: 14px; border-bottom: 1px solid #eee; margin-bottom: 14px;
+    flex-wrap: wrap; flex-shrink: 0;
+}
+.preview-controls label { font-size: 13px; color: #555; }
+.preview-controls select, .preview-controls input[type="number"] {
+    padding: 5px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;
+}
+.preview-controls select { min-width: 140px; }
+.preview-controls input[type="number"] { width: 70px; }
+.preview-content {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column;
+    align-items: center; gap: 12px; padding: 12px 8px;
+    background: #f8f9fa; border-radius: 8px; min-height: 0;
+}
+.preview-content img { max-width: 100%; box-shadow: 0 1px 6px rgba(0,0,0,.12); border-radius: 4px; display: block; }
+.preview-content::-webkit-scrollbar { width: 10px; }
+.preview-content::-webkit-scrollbar-track { background: #eef0f2; border-radius: 5px; }
+.preview-content::-webkit-scrollbar-thumb { background: #c8cdd2; border-radius: 5px; }
+.preview-content::-webkit-scrollbar-thumb:hover { background: #a8adb5; }
+.preview-placeholder { color: #aaa; font-size: 15px; display: flex; align-items: center; justify-content: center; height: 300px; }
+.page-label { font-size: 12px; color: #888; text-align: center; width: 100%; }
+
+/* ── 使用提醒弹窗 ── */
+.modal-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(0,0,0,0.12);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center; justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+.modal-box {
+    background: #fff; border-radius: 14px; padding: 32px 36px;
+    max-width: 540px; width: 90%; max-height: 85vh; overflow-y: auto;
+    box-shadow: 0 8px 40px rgba(0,0,0,.18);
+}
+.modal-box h2 { font-size: 20px; margin-bottom: 4px; }
+.modal-box .sub { font-size: 13px; color: #888; margin-bottom: 16px; }
+.modal-box .sec { margin: 14px 0; }
+.modal-box .sec h3 { font-size: 15px; margin-bottom: 6px; color: #333; }
+.modal-box .sec p, .modal-box .sec li { font-size: 13px; color: #555; line-height: 1.7; }
+.modal-box .sec ul { padding-left: 20px; }
+.modal-box .ok-list { color: #2e7d32; }
+.modal-box .no-list { color: #c62828; }
+.modal-box .credit { font-size: 12px; color: #999; margin: 16px 0 8px; }
+.modal-box .credit a { color: #4361ee; }
+.modal-close-bar {
+    display: flex; justify-content: flex-end; margin-top: 18px;
+}
+.modal-close-bar button {
+    padding: 8px 28px; border: none; border-radius: 8px;
+    background: #4361ee; color: #fff; font-size: 14px; cursor: pointer;
+}
+.modal-close-bar button:hover { background: #3a56d4; }
+</style>
+</head>
+<body>
+
+<div class="header-bar">
+    <h1 id="titleMain">📄 PDF 水印去除工具</h1>
+    <div class="header-right">
+        <button class="lang-btn" id="langBtn">English</button>
+        <button class="tip-btn" id="tipBtn">💡 使用提醒</button>
+    </div>
+</div>
+
+<div class="container" id="container">
+
+    <!-- 左面板 -->
+    <div class="left-panel">
+        <button class="btn-primary" id="pickBtn">📁 选择 PDF 文件（可多选）</button>
+        <div class="file-count" id="fileCount"></div>
+        <ul class="file-list" id="fileList"></ul>
+
+        <div class="option-row">
+            <input type="checkbox" id="removeLineNumbers">
+            <label for="removeLineNumbers" id="labelLineNum">去除行号 <span class="hint" id="hintLineNum">（删除每行开头数字）</span></label>
+        </div>
+
+        <button class="btn-danger" id="btnStart" disabled>▶ 开始处理</button>
+        <button class="btn-cancel" id="btnCancel" style="display:none">✕ 取消</button>
+
+        <div class="progress-wrap" id="progressWrap">
+            <div class="lollipop">
+                <div class="lollipop-track"><div class="lollipop-fill" id="lollipopFill"></div></div>
+                <div class="lollipop-circle" id="lollipopCircle"><span class="lollipop-inner" id="lollipopText">0%</span></div>
+            </div>
+            <div class="progress-file" id="progressFile"></div>
+        </div>
+
+        <div class="status-msg" id="statusMsg"></div>
+    </div>
+
+    <!-- 右面板 -->
+    <div class="right-panel" id="rightPanel">
+        <div class="preview-controls">
+            <label id="labelFile">文件：</label>
+            <select id="previewFileSelect"></select>
+            <label id="labelPage">跳转页：</label>
+            <input type="number" id="pageJump" min="1" value="1">
+            <span style="font-size:13px;color:#888" id="pageTotal"></span>
+        </div>
+        <div class="preview-content" id="previewContent">
+            <div class="preview-placeholder" id="phPreview">处理完成后将展示预览</div>
+        </div>
+    </div>
+
+</div>
+
+<!-- 使用提醒弹窗 -->
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal-box">
+        <h2 id="sTitle">📄 PDF 水印去除工具</h2>
+        <div class="sub" id="sSub">基于 StuHude 的开源项目开发</div>
+
+        <div class="sec">
+            <h3 id="sFeat">功能说明</h3>
+            <ul>
+                <li class="ok-list" id="sFeat1">针对 papers.ssrn.com 下载的论文优化</li>
+                <li class="ok-list" id="sFeat2">去除 PDF 中的浅灰色水印（RGB ≥ 160）</li>
+                <li class="ok-list" id="sFeat3">可选去除行号，方便翻译软件划词翻译</li>
+                <li class="ok-list" id="sFeat4">保留文字层，输出 PDF 文字可选中复制</li>
+            </ul>
+        </div>
+
+        <div class="sec">
+            <h3 id="sScope">适用范围</h3>
+            <ul>
+                <li class="ok-list" id="sScope1">✅ papers.ssrn.com 论文的浅灰色水印</li>
+                <li class="ok-list" id="sScope2">✅ 其他浅灰色半透明水印（"DRAFT"、"草稿"等）</li>
+                <li class="ok-list" id="sScope3">✅ 灰色背景浮水印</li>
+                <li class="no-list" id="sScope4">❌ 深色水印、彩色水印、嵌入图片中的水印</li>
+                <li style="color:#888;font-size:13px;" id="sScope5">本工具只用作学习交流</li>
+            </ul>
+        </div>
+
+        <div class="sec">
+            <h3 id="sUsage">使用方法</h3>
+            <p id="sUsage1">1. 选择 PDF → 2. 可选勾选去除行号 → 3. 开始处理 → 4. 查看预览</p>
+            <p style="font-size:13px;color:#888;margin-top:4px;" id="sUsageOut">📂 输出文件与源文件同目录（单文件）或 output/ 子目录（多文件）</p>
+        </div>
+
+        <div class="credit">
+            <span id="sCredit">基于 </span>
+            <a href="https://github.com/StuHude/PDF-Watermark-Removal?tab=readme-ov-file" target="_blank" rel="noopener">StuHude/PDF-Watermark-Removal</a>
+            <span id="sCredit2"> 开发，感谢原作者 ❤️</span>
+        </div>
+
+        <div class="modal-close-bar">
+            <button id="modalClose">知道了</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    /* ==========================================================
+     *  翻译系统
+     * ========================================================== */
+
+    const LANG_KEY = 'pdfwm_lang';
+    let _lang = localStorage.getItem(LANG_KEY) || 'zh';
+    if (!['zh','en'].includes(_lang)) _lang = 'zh';
+
+    const _ = {
+        /* 状态 */
+        _processing: false,
+        _completed: false,
+
+        zh: {
+            title: '📄 PDF 水印去除工具',
+            langBtn: 'English',
+            tipBtn: '💡 使用提醒',
+            pickBtn: '📁 选择 PDF 文件（可多选）',
+            fileNone: '尚未选择文件',
+            fileSelected: n => `已选择 ${n} 个文件`,
+            lineNum: '去除行号',
+            hintLineNum: '（删除每行开头数字）',
+            start: '▶ 开始处理',
+            redo: '▶ 重新处理',
+            processing: '⏳ 处理中...',
+            cancel: '✕ 取消',
+            cancelling: '⏳ 正在取消...',
+            cancelled: '⛔ 已取消',
+            labelFile: '文件：',
+            labelPage: '跳转页：',
+            pageTotal: n => `/ ${n} 页`,
+            pageInfo: n => `第 ${n} 页`,
+            pageLabel: n => `— 第 ${n} 页 —`,
+            phPreview: '处理完成后将展示预览',
+            phProcessing: '⏳ 处理中，请稍候...',
+            phFail: '❌ 该文件处理失败',
+            phNoPreview: '无预览',
+            phWaiting: '⏳ 处理中...',
+            done: (ok, fail, path) => {
+                let m = `✅ 共 ${ok} 个文件处理完成`;
+                if (fail) m += `，${fail} 个失败`;
+                if (path) m += `\n📄 ${path}`;
+                return m;
+            },
+            allDone: '✅ 全部完成',
+            openPicker: '⏳ 打开文件选择器...',
+            pickFail: '❌ 无法打开文件选择器',
+            taskError: '❌ 任务异常',
+            cancelFail: '❌ 取消失败',
+            errorPrefix: '❌ ',
+            selectorName: (name, pages, done, err) =>
+                err ? `❌ ${name}` : done ? `📄 ${name}（${pages}页）` : `⏳ ${name}（处理中...）`,
+            sSub: '基于 StuHude 的开源项目开发',
+            sFeat: '功能说明',
+            sFeat1: '针对 papers.ssrn.com 下载的论文优化',
+            sFeat2: '去除 PDF 中的浅灰色水印（RGB ≥ 160）',
+            sFeat3: '可选去除行号，方便翻译软件划词翻译',
+            sFeat4: '保留文字层，输出 PDF 文字可选中复制',
+            sScope: '适用范围',
+            sScope1: '✅ papers.ssrn.com 论文的浅灰色水印',
+            sScope2: '✅ 其他浅灰色半透明水印（"DRAFT"、"草稿"等）',
+            sScope3: '✅ 灰色背景浮水印',
+            sScope4: '❌ 深色水印、彩色水印、嵌入图片中的水印',
+            sScope5: '本工具只用作学习交流',
+            sUsage: '使用方法',
+            sUsage1: '1. 选择 PDF → 2. 可选勾选去除行号 → 3. 开始处理 → 4. 查看预览',
+            sUsageOut: '📂 输出文件与源文件同目录（单文件）或 output/ 子目录（多文件）',
+            sCredit: '基于 ',
+            sCredit2: ' 开发，感谢原作者 ❤️',
+            sClose: '知道了',
+        },
+
+        en: {
+            title: '📄 PDF Watermark Remover',
+            langBtn: '中文',
+            tipBtn: '💡 Usage Tips',
+            pickBtn: '📁 Select PDF Files (Multi)',
+            fileNone: 'No files selected',
+            fileSelected: n => `${n} file(s) selected`,
+            lineNum: 'Remove Line Numbers',
+            hintLineNum: '(delete leading digits)',
+            start: '▶ Start',
+            redo: '▶ Restart',
+            processing: '⏳ Processing...',
+            cancel: '✕ Cancel',
+            cancelling: '⏳ Cancelling...',
+            cancelled: '⛔ Cancelled',
+            labelFile: 'File:',
+            labelPage: 'Page:',
+            pageTotal: n => `/ ${n} pages`,
+            pageInfo: n => `Page ${n}`,
+            pageLabel: n => `— Page ${n} —`,
+            phPreview: 'Preview will appear after processing',
+            phProcessing: '⏳ Processing, please wait...',
+            phFail: '❌ Failed to process',
+            phNoPreview: 'No preview',
+            phWaiting: '⏳ Processing...',
+            done: (ok, fail, path) => {
+                let m = `✅ ${ok} file(s) completed`;
+                if (fail) m += `, ${fail} failed`;
+                if (path) m += `\n📄 ${path}`;
+                return m;
+            },
+            allDone: '✅ All done',
+            openPicker: '⏳ Opening file dialog...',
+            pickFail: '❌ Failed to open file dialog',
+            taskError: '❌ Task error',
+            cancelFail: '❌ Cancel failed',
+            errorPrefix: '❌ ',
+            selectorName: (name, pages, done, err) =>
+                err ? `❌ ${name}` : done ? `📄 ${name} (${pages}p)` : `⏳ ${name} (processing...)`,
+            sSub: "Based on StuHude's open-source project",
+            sFeat: 'Features',
+            sFeat1: 'Optimized for papers downloaded from papers.ssrn.com',
+            sFeat2: 'Remove light gray watermarks (RGB ≥ 160) from PDFs',
+            sFeat3: 'Optionally remove line numbers for translation',
+            sFeat4: 'Preserve text layer — output text is selectable',
+            sScope: 'Scope',
+            sScope1: '✅ SSRN (papers.ssrn.com) light gray watermarks',
+            sScope2: '✅ Other light gray / semi-transparent watermarks ("DRAFT", etc.)',
+            sScope3: '✅ Gray background watermarks',
+            sScope4: '❌ Dark / colored watermarks, embedded image watermarks',
+            sScope5: 'For learning purposes only.',
+            sUsage: 'How to Use',
+            sUsage1: '1. Select PDF → 2. Check line numbers option → 3. Start → 4. Preview',
+            sUsageOut: '📂 Output: same folder as source (single) or output/ subfolder (multi)',
+            sCredit: 'Built upon ',
+            sCredit2: ', thanks to the original author ❤️',
+            sClose: 'Got it',
+        },
+    };
+
+    /* ── 翻译辅助 ── */
+    function t(key, ...args) {
+        const val = _[_lang][key];
+        return typeof val === 'function' ? val(...args) : val;
+    }
+
+    function applyLang() {
+        document.getElementById('titleMain').textContent = t('title');
+        document.getElementById('langBtn').textContent = t('langBtn');
+        document.getElementById('tipBtn').textContent = t('tipBtn');
+        document.getElementById('pickBtn').textContent = t('pickBtn');
+        document.getElementById('labelLineNum').innerHTML = t('lineNum') + ' <span class="hint">' + t('hintLineNum') + '</span>';
+        document.getElementById('labelFile').textContent = t('labelFile');
+        document.getElementById('labelPage').textContent = t('labelPage');
+        document.getElementById('phPreview').textContent = t('phPreview');
+        /* 弹窗 */
+        document.getElementById('sSub').textContent = t('sSub');
+        document.getElementById('sFeat').textContent = t('sFeat');
+        document.getElementById('sFeat1').textContent = t('sFeat1');
+        document.getElementById('sFeat2').textContent = t('sFeat2');
+        document.getElementById('sFeat3').textContent = t('sFeat3');
+        document.getElementById('sFeat4').textContent = t('sFeat4');
+        document.getElementById('sScope').textContent = t('sScope');
+        document.getElementById('sScope1').textContent = t('sScope1');
+        document.getElementById('sScope2').textContent = t('sScope2');
+        document.getElementById('sScope3').textContent = t('sScope3');
+        document.getElementById('sScope4').textContent = t('sScope4');
+        document.getElementById('sScope5').textContent = t('sScope5');
+        document.getElementById('sUsage').textContent = t('sUsage');
+        document.getElementById('sUsage1').textContent = t('sUsage1');
+        document.getElementById('sUsageOut').textContent = t('sUsageOut');
+        document.getElementById('sCredit').textContent = t('sCredit');
+        document.getElementById('sCredit2').textContent = t('sCredit2');
+        document.getElementById('modalClose').textContent = t('sClose');
+        /* 动态按钮 */
+        if (_._processing) btnStart.textContent = t('processing');
+        else if (_._completed) btnStart.textContent = t('redo');
+        else btnStart.textContent = t('start');
+        /* 取消按钮 */
+        if (btnCancel.style.display !== 'none' && !btnCancel.disabled) {
+            btnCancel.textContent = t('cancel');
+        }
+    }
+
+    function switchLang() {
+        _lang = _lang === 'zh' ? 'en' : 'zh';
+        localStorage.setItem(LANG_KEY, _lang);
+        applyLang();
+        updateFileUI();
+        if (previewData.length) refreshFileSelector();
+        if (rightPanel.classList.contains('active')) {
+            const idx = parseInt(previewFileSelect.value) || 0;
+            loadPreview(idx);
+        }
+    }
+
+
+    /* ==========================================================
+     *  DOM 引用
+     * ========================================================== */
+
+    const container = document.getElementById('container');
+    const pickBtn = document.getElementById('pickBtn');
+    const fileCount = document.getElementById('fileCount');
+    const fileList = document.getElementById('fileList');
+    const cbLineNum = document.getElementById('removeLineNumbers');
+    const btnStart = document.getElementById('btnStart');
+    const btnCancel = document.getElementById('btnCancel');
+    const progressWrap = document.getElementById('progressWrap');
+    const lollipopFill = document.getElementById('lollipopFill');
+    const lollipopCircle = document.getElementById('lollipopCircle');
+    const lollipopText = document.getElementById('lollipopText');
+    const progressFile = document.getElementById('progressFile');
+    const statusMsg = document.getElementById('statusMsg');
+    const rightPanel = document.getElementById('rightPanel');
+    const previewContent = document.getElementById('previewContent');
+    const previewFileSelect = document.getElementById('previewFileSelect');
+    const pageJump = document.getElementById('pageJump');
+    const pageTotal = document.getElementById('pageTotal');
+    const langBtn = document.getElementById('langBtn');
+    const tipBtn = document.getElementById('tipBtn');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalClose = document.getElementById('modalClose');
+
+    /* 状态 */
+    let uploadedFiles = [];
+    let taskId = null;
+    let pollTimer = null;
+    let previewData = [];
+    let previewTaskId = '';
+    let knownResults = 0;
+
+
+    /* ==========================================================
+     *  弹窗（使用提醒）
+     * ========================================================== */
+
+    tipBtn.addEventListener('click', () => modalOverlay.classList.add('show'));
+
+    modalClose.addEventListener('click', () => modalOverlay.classList.remove('show'));
+
+    modalOverlay.addEventListener('click', function (e) {
+        if (e.target === this) modalOverlay.classList.remove('show');
+    });
+
+
+    /* ==========================================================
+     *  语言切换
+     * ========================================================== */
+
+    langBtn.addEventListener('click', switchLang);
+
+
+    /* ==========================================================
+     *  布局
+     * ========================================================== */
+
+    function updateLayout() {
+        container.classList.toggle('has-right', rightPanel.classList.contains('active'));
+    }
+
+
+    /* ==========================================================
+     *  选择文件
+     * ========================================================== */
+
+    pickBtn.addEventListener('click', async function () {
+        this.disabled = true;
+        this.textContent = t('openPicker');
+        try {
+            const res = await fetch('/pick_files', { method: 'POST' });
+            const data = await res.json();
+            if (data.error) { statusMsg.textContent = t('errorPrefix') + data.error; return; }
+            uploadedFiles = data.files || [];
+            updateFileUI();
+        } catch (err) {
+            statusMsg.textContent = t('pickFail');
+        } finally {
+            this.disabled = false;
+            this.textContent = t('pickBtn');
+        }
+    });
+
+    function updateFileUI() {
+        fileCount.textContent = uploadedFiles.length
+            ? t('fileSelected', uploadedFiles.length) : t('fileNone');
+        fileList.innerHTML = uploadedFiles.map(f => `<li>${f.name}</li>`).join('');
+        btnStart.disabled = uploadedFiles.length === 0;
+    }
+
+
+    /* ==========================================================
+     *  开始处理
+     * ========================================================== */
+
+    btnStart.addEventListener('click', async function () {
+        if (!uploadedFiles.length) return;
+
+        /* 重置面板 */
+        rightPanel.classList.remove('active'); updateLayout();
+        previewContent.innerHTML = '<div class="preview-placeholder">' + t('phProcessing') + '</div>';
+        previewFileSelect.innerHTML = '';
+        previewData = []; knownResults = 0;
+
+        /* 显示进度条 + 取消按钮 */
+        progressWrap.classList.add('active');
+        btnCancel.style.display = 'block'; btnCancel.disabled = false;
+        btnCancel.textContent = t('cancel');
+        lollipopFill.style.width = '0%';
+        lollipopCircle.style.background = 'conic-gradient(from 270deg, #4361ee 0deg 0deg, #e9ecef 0deg 360deg)';
+        lollipopText.textContent = '0%';
+        progressFile.textContent = '';
+        statusMsg.textContent = '';
+        btnStart.disabled = true; btnStart.textContent = t('processing');
+        _._processing = true; _._completed = false;
+
+        try {
+            const res = await fetch('/remove_watermark', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    files: uploadedFiles,
+                    remove_line_numbers: cbLineNum.checked,
+                }),
+            });
+            const data = await res.json();
+            if (data.error) throw new Error(data.error);
+            taskId = data.task_id;
+            pollProgress(taskId);
+        } catch (err) {
+            statusMsg.textContent = t('errorPrefix') + err.message;
+            btnCancel.style.display = 'none';
+            btnStart.disabled = false; btnStart.textContent = t('start');
+            _._processing = false; _._completed = false;
+        }
+    });
+
+
+    /* ==========================================================
+     *  取消
+     * ========================================================== */
+
+    btnCancel.addEventListener('click', async function () {
+        if (!taskId) return;
+        try {
+            await fetch('/cancel/' + taskId, { method: 'POST' });
+            btnCancel.disabled = true;
+            btnCancel.textContent = t('cancelling');
+        } catch (e) {
+            statusMsg.textContent = t('cancelFail');
+            btnCancel.disabled = false;
+            btnCancel.textContent = t('cancel');
+        }
+    });
+
+
+    /* ==========================================================
+     *  轮询进度
+     * ========================================================== */
+
+    function pollProgress(id) {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(async () => {
+            try {
+                const res = await fetch('/progress/' + id);
+                const state = await res.json();
+                if (state.error) {
+                    clearInterval(pollTimer); pollTimer = null;
+                    btnCancel.style.display = 'none'; btnCancel.disabled = false;
+                    statusMsg.textContent = t('taskError');
+                    btnStart.disabled = false; btnStart.textContent = t('start');
+                    _._processing = false; _._completed = false;
+                    return;
+                }
+
+                /* 进度条 */
+                lollipopFill.style.width = (state.overall_progress || 0) + '%';
+                const fpct = state.file_progress || 0;
+                const deg = (fpct / 100) * 360;
+                lollipopCircle.style.background = `conic-gradient(from 270deg, #4361ee 0deg ${deg}deg, #e9ecef ${deg}deg 360deg)`;
+                lollipopText.textContent = Math.round(fpct) + '%';
+
+                /* 文件进度 */
+                if (state.current_file) {
+                    const page = state.current_page ? t('pageInfo', state.current_page) + ' · ' : '';
+                    progressFile.textContent = `${page}${state.current_file} (${state.completed_files}/${state.total_files})`;
+                }
+
+                /* 渐进式预览 */
+                if (state.results && state.results.length > knownResults) {
+                    previewData = state.results;
+                    previewTaskId = taskId;
+                    if (!rightPanel.classList.contains('active')) {
+                        showPreview(Math.max(0, knownResults));
+                        updateFileSelectorState(state.completed_files);
+                    } else {
+                        refreshFileSelector();
+                    }
+                    knownResults = state.results.length;
+                }
+
+                if (state.status === 'completed' || state.status === 'cancelled') {
+                    clearInterval(pollTimer); pollTimer = null;
+                    onComplete(state);
+                }
+            } catch (err) { /* ignore */ }
+        }, 600);
+    }
+
+    function updateFileSelectorState(completedCount) {
+        previewFileSelect.querySelectorAll('option').forEach((opt, i) => {
+            opt.disabled = i >= completedCount;
+        });
+    }
+
+    function refreshFileSelector() {
+        const cur = previewFileSelect.value;
+        previewFileSelect.innerHTML = previewData.map((r, i) =>
+            `<option value="${i}">${t('selectorName', r.name, r.page_count, r.done, !!r.error)}</option>`
+        ).join('');
+        if (cur && parseInt(cur) < previewData.length) previewFileSelect.value = cur;
+        updateFileSelectorState(previewData.filter(r => r.done).length);
+    }
+
+
+    /* ==========================================================
+     *  处理完成
+     * ========================================================== */
+
+    function onComplete(state) {
+        btnCancel.style.display = 'none'; btnCancel.disabled = false;
+        btnCancel.textContent = t('cancel');
+        btnStart.disabled = false; _._processing = false;
+
+        if (state.status === 'cancelled') {
+            btnStart.textContent = t('start');
+            lollipopFill.style.width = lollipopFill.style.width;
+            progressFile.textContent = t('cancelled');
+            statusMsg.textContent = t('cancelled');
+            _._completed = false;
+            return;
+        }
+
+        _._completed = true;
+        btnStart.textContent = t('redo');
+        lollipopFill.style.width = '100%';
+        lollipopCircle.style.background = 'conic-gradient(from 270deg, #4361ee 0deg 360deg, #4361ee 360deg 360deg)';
+        lollipopText.textContent = '✓';
+        progressFile.textContent = t('allDone');
+
+        const ok = state.results.filter(r => !r.error);
+        const fail = state.results.filter(r => r.error);
+        statusMsg.textContent = t('done', ok.length, fail.length,
+            ok.length === 1 && ok[0].output_path ? ok[0].output_path : '');
+    }
+
+
+    /* ==========================================================
+     *  预览
+     * ========================================================== */
+
+    function showPreview(startIdx) {
+        if (!previewData.length) return;
+        rightPanel.classList.add('active'); updateLayout();
+        refreshFileSelector();
+        loadPreview(startIdx);
+    }
+
+    function loadPreview(idx) {
+        const data = previewData[idx];
+        if (!data || data.error) {
+            previewContent.innerHTML = '<div class="preview-placeholder">' + t('phFail') + '</div>';
+            pageTotal.textContent = '';
+            return;
+        }
+        if (!data.done) {
+            previewContent.innerHTML = '<div class="preview-placeholder">' + t('phWaiting') + '</div>';
+            pageTotal.textContent = '';
+            return;
+        }
+
+        const pages = [];
+        for (let i = 0; i < data.preview_count; i++) {
+            pages.push(`/preview/${previewTaskId}/${data.preview_prefix}_${i}.jpg`);
+        }
+        if (!pages.length) {
+            previewContent.innerHTML = '<div class="preview-placeholder">' + t('phNoPreview') + '</div>';
+            pageTotal.textContent = '';
+            return;
+        }
+
+        previewContent.innerHTML = pages.map((url, i) =>
+            `<div class="page-label">${t('pageLabel', i + 1)}</div><img src="${url}" alt="p.${i+1}">`
+        ).join('');
+
+        pageTotal.textContent = t('pageTotal', pages.length);
+        pageJump.max = pages.length;
+        pageJump.value = 1;
+
+        previewContent.removeEventListener('scroll', syncPageOnScroll);
+        previewContent.addEventListener('scroll', syncPageOnScroll);
+    }
+
+    /* 文件切换 */
+    previewFileSelect.addEventListener('change', function () {
+        loadPreview(parseInt(this.value));
+    });
+
+    /* 页码跳转 */
+    pageJump.addEventListener('change', function () {
+        let pg = parseInt(this.value) || 1;
+        const mx = parseInt(this.max) || 1;
+        if (pg < 1) pg = 1; if (pg > mx) pg = mx;
+        this.value = pg;
+        const imgs = previewContent.querySelectorAll('img');
+        const t = imgs[pg - 1];
+        if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    pageJump.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') this.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+
+    /* ==========================================================
+     *  滚动同步页码
+     * ========================================================== */
+
+    let _scrollTimer = null;
+    function syncPageOnScroll() {
+        if (_scrollTimer) { cancelAnimationFrame(_scrollTimer); _scrollTimer = null; }
+        _scrollTimer = requestAnimationFrame(() => {
+            const imgs = previewContent.querySelectorAll('img');
+            if (!imgs.length) return;
+            const st = previewContent.scrollTop, vb = st + previewContent.clientHeight;
+            let bestPg = 1, bestV = 0;
+            imgs.forEach((img, i) => {
+                const t = img.offsetTop, b = t + img.offsetHeight;
+                const v = Math.min(b, vb) - Math.max(t, st);
+                if (v > bestV) { bestV = v; bestPg = i + 1; }
+            });
+            pageJump.value = bestPg;
+            _scrollTimer = null;
+        });
+    }
+
+
+    /* ==========================================================
+     *  关闭浏览器 → 关服
+     * ========================================================== */
+
+    window.addEventListener('beforeunload', function () { navigator.sendBeacon('/shutdown'); });
+    setInterval(() => { fetch('/heartbeat').catch(() => {}); }, 30000);
+
+
+    /* ==========================================================
+     *  行号选项持久化
+     * ========================================================== */
+
+    (function () {
+        const v = localStorage.getItem('pdf_remove_line_numbers');
+        if (v === 'true') cbLineNum.checked = true;
+        cbLineNum.addEventListener('change', () => {
+            localStorage.setItem('pdf_remove_line_numbers', cbLineNum.checked);
+        });
+    })();
+
+
+    /* ==========================================================
+     *  初始化
+     * ========================================================== */
+
+    applyLang();
+    updateFileUI();
+
+})();
+</script>
+</body>
+</html>
